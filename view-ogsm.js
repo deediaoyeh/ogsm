@@ -16,11 +16,102 @@
     const store = OGSM.store;
     const { esc } = store;
 
+    function renderMemoCardsSection(notes, isAllView, searchQ) {
+      const filtered = (notes || []).filter((n) => {
+        if (!searchQ) return true;
+        const plain = (n.contentHtml || '').replace(/<[^>]+>/g, ' ').toLowerCase();
+        return (n.title || '').toLowerCase().includes(searchQ) || plain.includes(searchQ);
+      });
+
+      if (isAllView && !filtered.length) return '';
+
+      return `
+        <section class="memo-section">
+          <div class="memo-section-head">
+            <div class="row-gap-xs">
+              <span class="memo-section-title">${isAllView ? '📌 已釘選的跨專案備忘小卡' : '📌 專案備忘小卡'}</span>
+              <span class="pill" style="font-size:11px;">${filtered.length}</span>
+            </div>
+            <button type="button" class="btn btn-sm" id="btnAddMemoCard">＋ 新增備忘小卡</button>
+          </div>
+          ${
+            filtered.length
+              ? `<div class="memo-grid">
+                  ${filtered
+                    .map((n) => {
+                      const colorCls = `memo-color-${esc(n.color || 'washi')}`;
+                      const bodyHtml = OGSM.editor
+                        ? OGSM.editor.autoLinkUrls(n.contentHtml || '')
+                        : '';
+                      const attHtml = OGSM.editor
+                        ? OGSM.editor.renderAttachmentChips(n.attachments || [])
+                        : '';
+                      return `
+                        <article class="memo-card ${colorCls}" data-edit-memo="${esc(n.id)}">
+                          <div class="memo-card-head">
+                            <div class="row-gap-xs" style="min-width:0;flex:1;flex-wrap:wrap;">
+                              ${isAllView ? `<span class="proj-mini-tag">${esc(store.projectNameById(n.projectId))}</span>` : ''}
+                              <h4 class="memo-card-title">${n.pinned ? '📌 ' : ''}${esc(n.title || '無標題備忘')}</h4>
+                            </div>
+                            <div class="row-gap-xs" onclick="event.stopPropagation()">
+                              <button type="button" class="btn-icon" style="width:24px;height:24px;font-size:12px;"
+                                      data-pin-memo="${esc(n.id)}" title="${n.pinned ? '取消釘選' : '釘選置頂'}">
+                                ${n.pinned ? '★' : '☆'}
+                              </button>
+                              <button type="button" class="btn-icon" style="width:24px;height:24px;font-size:12px;"
+                                      data-edit-memo="${esc(n.id)}" title="編輯備忘小卡">✎</button>
+                              <button type="button" class="btn-icon danger" style="width:24px;height:24px;font-size:11px;"
+                                      data-del-memo="${esc(n.id)}" title="刪除備忘小卡">✕</button>
+                            </div>
+                          </div>
+                          ${bodyHtml ? `<div class="memo-card-body ogsm-note-html" onclick="event.stopPropagation()">${bodyHtml}</div>` : ''}
+                          ${attHtml}
+                        </article>
+                      `;
+                    })
+                    .join('')}
+                </div>`
+              : `<div class="memo-empty-hint">可隨時建立便利貼式的 HTML 備忘小卡（支援網址自動連結、附檔與日系色卡分類）。</div>`
+          }
+        </section>
+      `;
+    }
+
+    function bindMemoEvents(root) {
+      const btnAdd = root.querySelector('#btnAddMemoCard');
+      if (btnAdd) btnAdd.addEventListener('click', () => OGSM.modals.openNoteCardModal());
+
+      root.querySelectorAll('[data-edit-memo]').forEach((el) => {
+        el.addEventListener('click', () => {
+          const note = (store.state.data.notes || []).find((n) => n.id === el.dataset.editMemo);
+          if (note) OGSM.modals.openNoteCardModal(note);
+        });
+      });
+
+      root.querySelectorAll('[data-pin-memo]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const note = (store.state.data.notes || []).find((n) => n.id === btn.dataset.pinMemo);
+          if (!note) return;
+          await store.saveRecord('notes', { ...note, pinned: !note.pinned });
+        });
+      });
+
+      root.querySelectorAll('[data-del-memo]').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const note = (store.state.data.notes || []).find((n) => n.id === btn.dataset.delMemo);
+          if (!note || !confirm(`確定要刪除備忘小卡「${note.title || '無標題'}」嗎？`)) return;
+          await store.deleteRecord('notes', note.id);
+          store.toast('已刪除備忘小卡');
+        });
+      });
+    }
+
     // 全部專案總覽模式：呈現所有專案總體規劃一覽表
     if (store.isAllMode()) {
       const projects = store.state.data.projects;
       const summaryAll = store.projectSummary();
       const q = store.state.searchQuery;
+      const pinnedNotes = store.projectNotes().filter((n) => n.pinned);
       const visibleProjects = projects.filter(
         (p) => !q || (p.name || '').toLowerCase().includes(q) || (p.objective || '').toLowerCase().includes(q)
       );
@@ -81,10 +172,12 @@
             })
             .join('')}
         </div>
+        ${renderMemoCardsSection(pinnedNotes, true, q)}
       `;
 
       const btnNew = container.querySelector('#btnAllNewProj');
       if (btnNew) btnNew.addEventListener('click', () => OGSM.modals.openProjectModal());
+      bindMemoEvents(container);
 
       container.querySelectorAll('[data-enter-project]').forEach((el) => {
         el.addEventListener('click', () => store.setProject(el.dataset.enterProject));
@@ -115,6 +208,7 @@
     const q = store.state.searchQuery;
     const goals = store.projectGoals();
     const allLogs = store.projectLogs();
+    const projectNotes = store.projectNotes();
     const summary = store.projectSummary();
     const projectRootFiles = store.projectFiles().filter((f) => !f.measureId);
 
@@ -334,6 +428,9 @@
         </div>
       </section>
 
+      <!-- 專案備忘小卡牆（支援 HTML 編輯器與附檔） -->
+      ${renderMemoCardsSection(projectNotes, false, q)}
+
       <!-- G → S → M 階層列表 -->
       <div class="goal-list">
         ${
@@ -347,6 +444,7 @@
     `;
 
     // 綁定事件
+    bindMemoEvents(container);
     const btnDeleteProjectOgsm = container.querySelector('#btnDeleteProjectOgsm');
     if (btnDeleteProjectOgsm) btnDeleteProjectOgsm.addEventListener('click', () => OGSM.modals.openDeleteProjectModal(project));
 

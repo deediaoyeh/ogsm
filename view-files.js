@@ -142,6 +142,26 @@
       });
     });
 
+    // 6. 來自專案備忘小卡附檔
+    store.projectNotes().forEach((n) => {
+      (n.attachments || []).forEach((att) => {
+        items.push(
+          normalizeItem(att, {
+            uid: `note:${n.id}:${att.id}`,
+            originStore: 'notes',
+            originId: n.id,
+            attId: att.id,
+            projectId: n.projectId,
+            note: '來自備忘小卡附檔',
+            sourceLevel: 'shared',
+            sourceLabel: `📌 備忘 · ${n.title || '無標題'}`,
+            jumpMeasureId: null,
+            createdAt: att.createdAt || n.updatedAt || '',
+          })
+        );
+      });
+    });
+
     items.sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
     return items;
   }

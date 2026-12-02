@@ -37,6 +37,7 @@
       logs: [],
       events: [],
       activities: [],
+      notes: [],
     },
   };
 
@@ -279,6 +280,17 @@
       .sort((a, b) => `${b.date || ''} ${b.time || ''} ${b.createdAt || ''}`.localeCompare(`${a.date || ''} ${a.time || ''} ${a.createdAt || ''}`));
   }
 
+  function projectNotes(projectIdOverride) {
+    const all = isAllMode() && !projectIdOverride;
+    const pid = projectIdOverride || state.currentProjectId;
+    return (state.data.notes || [])
+      .filter((n) => (all ? true : n.projectId === pid))
+      .sort((a, b) => {
+        if (Boolean(a.pinned) !== Boolean(b.pinned)) return a.pinned ? -1 : 1;
+        return String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || ''));
+      });
+  }
+
   function goalRate(goal) {
     const target = Number(goal.targetValue);
     const current = Number(goal.currentValue);
@@ -454,6 +466,12 @@
       return { badge: '更新行程', badgeCls: 'blue', title: rec.title, detail: `${rec.date}${rec.time ? ' ' + rec.time : ''}`, entityId: rec.date || rec.id };
     }
 
+    if (storeName === 'notes') {
+      if (isCreate) return { badge: '新增備忘小卡', badgeCls: 'amber', title: rec.title || '無標題備忘', detail: '', entityId: rec.id };
+      if (isDelete) return { badge: '刪除備忘小卡', badgeCls: 'red', title: rec.title || '無標題備忘', detail: '', entityId: rec.id };
+      return { badge: '更新備忘小卡', badgeCls: 'amber', title: rec.title || '無標題備忘', detail: '', entityId: rec.id };
+    }
+
     return null;
   }
 
@@ -597,7 +615,7 @@
       state.data.files = state.data.files.filter((f) => f.projectId !== projectId);
     }
 
-    const stores = ['goals', 'strategies', 'measures', 'todos', 'checklists', 'reviews', 'logs', 'events', 'activities'];
+    const stores = ['goals', 'strategies', 'measures', 'todos', 'checklists', 'reviews', 'logs', 'events', 'activities', 'notes'];
     for (const s of stores) {
       const items = state.data[s].filter((r) => r.projectId === projectId);
       for (const item of items) {
@@ -689,6 +707,7 @@
     projectLogs,
     projectEvents,
     projectActivities,
+    projectNotes,
     goalRate,
     measureStatus,
     projectSummary,

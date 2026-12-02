@@ -1338,6 +1338,109 @@
     );
   }
 
+  function openNoteCardModal(existing) {
+    const store = OGSM.store;
+    const { esc } = store;
+    const isEdit = Boolean(existing);
+    const allMode = store.isAllMode();
+    const projects = store.state.data.projects;
+    const defaultProjId = existing ? existing.projectId : store.defaultWriteProjectId();
+    const currentColor = (existing && existing.color) || 'washi';
+    const colors = [
+      { id: 'washi', label: '和紙白' },
+      { id: 'aizome', label: '淡藍染' },
+      { id: 'matcha', label: '淡抹茶' },
+      { id: 'ochre', label: '淡枯茶' },
+      { id: 'sakura', label: '淡櫻粉' },
+    ];
+
+    openModal(
+      isEdit ? '編輯備忘小卡' : '新增專案備忘小卡',
+      `
+        <form class="form-stack" id="modalNoteCardForm">
+          ${
+            allMode && !isEdit && projects.length
+              ? `<div class="form-field">
+                  <label>歸屬專案</label>
+                  <select class="select" name="projectId">
+                    ${projects.map((p) => `<option value="${esc(p.id)}" ${p.id === defaultProjId ? 'selected' : ''}>${esc(p.name)}</option>`).join('')}
+                  </select>
+                </div>`
+              : ''
+          }
+          <div class="form-field">
+            <label>小卡標題</label>
+            <input type="text" class="input" name="title" value="${esc(existing ? existing.title : '')}" placeholder="例如：口試重點提醒、參考資料清單、聯絡窗口..." required />
+          </div>
+          <div class="row-between" style="flex-wrap:wrap;gap:10px;">
+            <div class="note-color-picker" role="radiogroup" aria-label="便箋紙色">
+              ${colors
+                .map(
+                  (c) => `
+                  <label class="color-swatch-opt color-${c.id}" title="${c.label}">
+                    <input type="radio" name="color" value="${c.id}" ${currentColor === c.id ? 'checked' : ''} />
+                    <span class="color-swatch-dot"></span>
+                    <span>${c.label}</span>
+                  </label>
+                `
+                )
+                .join('')}
+            </div>
+            <label class="row-gap-xs" style="font-size:12.5px;color:var(--text-secondary);cursor:pointer;">
+              <input type="checkbox" name="pinned" ${existing && existing.pinned ? 'checked' : ''} />
+              <span>📌 釘選置頂</span>
+            </label>
+          </div>
+          <div class="form-field">
+            <label>備忘內容（HTML 編輯器・支援網址自動轉連結與附檔）</label>
+            <div id="modalNoteCardEditorHost"></div>
+          </div>
+          <div class="modal-footer" style="justify-content:space-between;">
+            ${isEdit ? `<button type="button" class="btn btn-danger btn-sm" id="btnDelNoteCard">刪除小卡</button>` : '<span></span>'}
+            <div class="row-gap-xs">
+              <button type="button" class="btn" data-close-modal>取消</button>
+              <button type="submit" class="btn btn-primary">儲存小卡</button>
+            </div>
+          </div>
+        </form>
+      `,
+      (body) => {
+        const noteEd = OGSM.editor.mount(body.querySelector('#modalNoteCardEditorHost'), {
+          initialHtml: existing ? existing.contentHtml || '' : '',
+          attachments: existing ? existing.attachments || [] : [],
+          placeholder: '寫下重要備忘、貼上網址（自動轉可點擊連結），或直接拖曳檔案加入附檔...',
+        });
+        body.querySelector('[data-close-modal]').addEventListener('click', closeModal);
+        const delBtn = body.querySelector('#btnDelNoteCard');
+        if (delBtn) {
+          delBtn.addEventListener('click', async () => {
+            if (!confirm(`確定要刪除備忘小卡「${existing.title || '無標題'}」嗎？`)) return;
+            await store.deleteRecord('notes', existing.id);
+            closeModal();
+            store.toast('已刪除備忘小卡');
+          });
+        }
+        body.querySelector('#modalNoteCardForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          await store.saveRecord('notes', {
+            ...(existing || {}),
+            id: existing ? existing.id : OGSM.db.uid('note'),
+            projectId: existing ? existing.projectId : fd.get('projectId') || defaultProjId,
+            title: String(fd.get('title') || '').trim(),
+            color: String(fd.get('color') || 'washi'),
+            pinned: body.querySelector('input[name="pinned"]').checked,
+            contentHtml: noteEd.getHtml(),
+            attachments: noteEd.getAttachments(),
+            createdAt: existing ? existing.createdAt : new Date().toISOString(),
+          });
+          closeModal();
+          store.toast(isEdit ? '已更新備忘小卡' : '已建立備忘小卡');
+        });
+      }
+    );
+  }
+
   OGSM.drawer = { open: openDrawer, close: closeDrawer, render: renderDrawer };
   OGSM.modals = {
     openModal,
@@ -1349,6 +1452,7 @@
     openMeasureCreateModal,
     openFileModal,
     openCreateWorkspaceModal,
+    openNoteCardModal,
     openReviewModal,
     openEventModal,
   };

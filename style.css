@@ -1024,6 +1024,133 @@ button {
   color: var(--text-muted);
 }
 
+/* ============================================================
+   專案備忘小卡牆（日系淡雅和紙便箋 + 5 色紙卡選擇器）
+   ============================================================ */
+.memo-section {
+  margin-bottom: 22px;
+}
+
+.memo-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.memo-section-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  letter-spacing: 0.03em;
+}
+
+.memo-empty-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+  padding: 10px 14px;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  background: rgba(252, 251, 248, 0.5);
+}
+
+.memo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(268px, 1fr));
+  gap: 13px;
+  align-items: start;
+}
+
+.memo-card {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  cursor: pointer;
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--transition), transform var(--transition), box-shadow var(--transition);
+}
+.memo-card:hover {
+  border-color: var(--border-strong);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-sm);
+}
+
+.memo-color-washi  { background: #fcfbf8; border-color: #e5e0d6; }
+.memo-color-aizome { background: #f1f5f7; border-color: #d2dfe5; }
+.memo-color-matcha { background: #f2f6f2; border-color: #d3e1d6; }
+.memo-color-ochre  { background: #faf5ea; border-color: #e8dac0; }
+.memo-color-sakura { background: #faf2f1; border-color: #ead5d2; }
+
+.memo-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.memo-card-title {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.memo-card-body {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  line-height: 1.65;
+  max-height: 210px;
+  overflow-y: auto;
+  word-break: break-word;
+}
+
+.note-color-picker {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.color-swatch-opt {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.color-swatch-opt input {
+  display: none;
+}
+.color-swatch-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid rgba(45, 43, 40, 0.22);
+}
+.color-swatch-opt.color-washi .color-swatch-dot  { background: #fcfbf8; }
+.color-swatch-opt.color-aizome .color-swatch-dot { background: #d6e4eb; }
+.color-swatch-opt.color-matcha .color-swatch-dot { background: #d5e5d9; }
+.color-swatch-opt.color-ochre .color-swatch-dot  { background: #eedcb9; }
+.color-swatch-opt.color-sakura .color-swatch-dot { background: #f1d4d0; }
+.color-swatch-opt:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+  font-weight: 600;
+}
+
 /* Goal 卡片 */
 .goal-list {
   display: flex;

@@ -6,7 +6,7 @@
 
   const OGSM = (global.OGSM = global.OGSM || {});
   const DB_NAME = 'OGSMFlowDB';
-  const DB_VERSION = 4;
+  const DB_VERSION = 5;
   const STORES = [
     'projects',
     'goals',
@@ -19,9 +19,54 @@
     'logs',
     'events',
     'activities',
+    'notes',
   ];
 
   let dbInstance = null;
+  let desktopMirrorEnabled = false;
+  let desktopMirrorTimer = null;
+  let desktopMetaProvider = null;
+
+  function setDesktopMirror(enabled, metaProviderFn) {
+    desktopMirrorEnabled = Boolean(enabled);
+    desktopMetaProvider = typeof metaProviderFn === 'function' ? metaProviderFn : null;
+  }
+
+  async function flushDesktopMirrorNow() {
+    if (!desktopMirrorEnabled) return false;
+    clearTimeout(desktopMirrorTimer);
+    try {
+      const data = await loadAllStores();
+      const extraMeta = desktopMetaProvider ? desktopMetaProvider() : {};
+      const res = await fetch('/api/desktop/save', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(
+          Object.assign(
+            {
+              app: 'OGSM Flow Desktop',
+              version: 1,
+              initialized: true,
+              savedAt: new Date().toISOString(),
+              data,
+            },
+            extraMeta || {}
+          )
+        ),
+      });
+      return res.ok;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function scheduleDesktopMirror() {
+    if (!desktopMirrorEnabled) return;
+    clearTimeout(desktopMirrorTimer);
+    desktopMirrorTimer = setTimeout(() => {
+      flushDesktopMirrorNow();
+    }, 120);
+  }
 
   function uid(prefix) {
     return (
@@ -106,7 +151,10 @@
     return new Promise((resolve, reject) => {
       const tx = db.transaction(storeName, 'readwrite');
       const req = tx.objectStore(storeName).put(record);
-      req.onsuccess = () => resolve(record);
+      req.onsuccess = () => {
+        scheduleDesktopMirror();
+        resolve(record);
+      };
       req.onerror = () => reject(req.error);
     });
   }
@@ -116,7 +164,10 @@
     return new Promise((resolve, reject) => {
       const tx = db.transaction(storeName, 'readwrite');
       const req = tx.objectStore(storeName).delete(id);
-      req.onsuccess = () => resolve();
+      req.onsuccess = () => {
+        scheduleDesktopMirror();
+        resolve();
+      };
       req.onerror = () => reject(req.error);
     });
   }
@@ -126,7 +177,10 @@
     return new Promise((resolve, reject) => {
       const tx = db.transaction(storeName, 'readwrite');
       const req = tx.objectStore(storeName).clear();
-      req.onsuccess = () => resolve();
+      req.onsuccess = () => {
+        scheduleDesktopMirror();
+        resolve();
+      };
       req.onerror = () => reject(req.error);
     });
   }
@@ -170,7 +224,12 @@
           if (row && row.id) os.put(row);
         });
       });
-      tx.oncomplete = () => resolve();
+      tx.oncomplete = () => {
+        if (!opts.skipDesktopMirror) {
+          scheduleDesktopMirror();
+        }
+        resolve();
+      };
       tx.onerror = () => reject(tx.error);
     });
   }
@@ -545,5 +604,8 @@
     mergeDatasets,
     ensureSeeded,
     resetToSeed,
+    setDesktopMirror,
+    flushDesktopMirrorNow,
+    scheduleDesktopMirror,
   };
 })(window);
