@@ -27,6 +27,7 @@
       name: raw.name || '未命名檔案',
       kind: isBlob ? 'drive_blob' : isInlineUpload ? 'upload' : 'link',
       driveFileId: raw.driveFileId || '',
+      workspaceFileId: raw.workspaceFileId || '',
       url: raw.url || '',
       dataUrl: raw.dataUrl || '',
       mimeType: raw.mimeType || '',
@@ -235,6 +236,14 @@
                   </div>
                 </td>
                 <td style="text-align:right;white-space:nowrap;">
+                  ${
+                    it.workspaceFileId && it.originStore === 'files'
+                      ? `<button type="button" class="btn-icon"
+                                 data-sync-ws-name="${esc(it.originId)}"
+                                 data-ws-file-id="${esc(it.workspaceFileId)}"
+                                 title="從 Google Drive 同步最新檔名">↻</button>`
+                      : ''
+                  }
                   ${actionBtnHtml}
                   <button type="button" class="btn-icon danger"
                           data-remove-hub-file
@@ -264,6 +273,29 @@
             </div>
           </div>
           <button type="button" class="btn btn-sm btn-primary" id="btnHubAddDrive">＋ 新增 Drive 連結</button>
+        </div>
+
+        <!-- 直接建立 Google Workspace 檔案列（建立後自動收錄本專案檔案庫並開啟編輯） -->
+        <div class="workspace-create-bar">
+          <span class="ws-bar-label">直接建立並編輯：</span>
+          <div class="ws-btn-group">
+            <button type="button" class="ws-btn" data-create-ws="doc">
+              <span class="drive-dot doc"></span><span>新增 Google Docs</span>
+            </button>
+            <button type="button" class="ws-btn" data-create-ws="sheet">
+              <span class="drive-dot sheet"></span><span>新增 Google Sheets</span>
+            </button>
+            <button type="button" class="ws-btn" data-create-ws="slide">
+              <span class="drive-dot slide"></span><span>新增 Google Slides</span>
+            </button>
+            ${
+              !allMode && project
+                ? `<button type="button" class="ws-btn subtle" id="btnOpenProjectDriveFolder" title="在 Google Drive 開啟本專案專屬資料夾">
+                    <span class="drive-dot folder"></span><span>開啟專案 Drive 資料夾 ↗</span>
+                  </button>`
+                : ''
+            }
+          </div>
         </div>
 
         <!-- 無大小上限多檔拖曳上傳區 -->
@@ -447,6 +479,58 @@
     }
 
     container.querySelector('#btnHubAddDrive').addEventListener('click', () => OGSM.modals.openFileModal());
+
+    // 直接建立 Google Workspace（Docs / Sheets / Slides）並自動收錄至檔案庫
+    container.querySelectorAll('[data-create-ws]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        OGSM.modals.openCreateWorkspaceModal(btn.dataset.createWs);
+      });
+    });
+
+    // 開啟本專案在 Google Drive 中的專屬資料夾
+    const btnOpenFolder = container.querySelector('#btnOpenProjectDriveFolder');
+    if (btnOpenFolder && project) {
+      btnOpenFolder.addEventListener('click', async () => {
+        if (project.driveFolderUrl) {
+          window.open(project.driveFolderUrl, '_blank', 'noopener,noreferrer');
+          return;
+        }
+        let tab = null;
+        try { tab = window.open('about:blank', '_blank'); } catch (_) {}
+        try {
+          const folder = await OGSM.auth.ensureProjectDriveFolder(project);
+          const url = folder.webViewLink || `https://drive.google.com/drive/folders/${folder.id}`;
+          if (tab && !tab.closed) tab.location.href = url;
+          else window.open(url, '_blank', 'noopener,noreferrer');
+        } catch (err) {
+          if (tab && !tab.closed) { try { tab.close(); } catch (_) {} }
+          alert('無法開啟專案 Drive 資料夾：' + err.message);
+        }
+      });
+    }
+
+    // 從 Google Drive 同步最新檔名（在 Google Docs 改名後可一鍵同步回來）
+    container.querySelectorAll('[data-sync-ws-name]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const recordId = btn.dataset.syncWsName;
+        const wsId = btn.dataset.wsFileId;
+        const rec = store.state.data.files.find((f) => f.id === recordId);
+        if (!rec || !wsId) return;
+        try {
+          const latest = await OGSM.auth.syncWorkspaceFileName(wsId);
+          if (latest && latest.name) {
+            await store.saveRecord('files', {
+              ...rec,
+              name: latest.name,
+              url: latest.webViewLink || rec.url,
+            });
+            store.toast(`已同步最新檔名：${latest.name}`);
+          }
+        } catch (err) {
+          alert('同步檔名失敗：' + err.message);
+        }
+      });
+    });
 
     // 移除檔案（同時清理 Google Drive appDataFolder 對應二進位檔）
     container.querySelectorAll('[data-remove-hub-file]').forEach((btn) => {

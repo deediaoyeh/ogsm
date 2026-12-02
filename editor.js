@@ -209,8 +209,13 @@
           <button type="button" class="tool-btn source-toggle" data-act="source" title="切換 HTML 原始碼">&lt;/&gt; HTML</button>
         </div>
 
-        <!-- 展開式附檔新增列（支援雲端連結與無上限本機拖曳/選檔上傳） -->
+        <!-- 展開式附檔新增列（支援新建 Google Workspace、貼雲端連結與無上限本機拖曳上傳） -->
         <div class="editor-attach-panel" data-attach-panel hidden>
+          <div class="ws-btn-group" style="margin-bottom:2px;">
+            <button type="button" class="ws-btn compact" data-att-create-ws="doc"><span class="drive-dot doc"></span><span>新建 Docs</span></button>
+            <button type="button" class="ws-btn compact" data-att-create-ws="sheet"><span class="drive-dot sheet"></span><span>新建 Sheets</span></button>
+            <button type="button" class="ws-btn compact" data-att-create-ws="slide"><span class="drive-dot slide"></span><span>新建 Slides</span></button>
+          </div>
           <div class="attach-panel-row">
             <input type="text" class="input" data-att-name placeholder="附檔名稱（選填，未填自動帶入）" />
             <input type="url" class="input" data-att-url placeholder="貼上 Google Drive 或雲端網址 (https://...)" />
@@ -386,6 +391,38 @@
     // 展開／收合附檔面板
     hostEl.querySelector('[data-act="attach"]').addEventListener('click', () => {
       attachPanel.hidden = !attachPanel.hidden;
+    });
+
+    // 在備註附檔區直接新建 Google Docs / Sheets / Slides 並自動掛成附檔
+    hostEl.querySelectorAll('[data-att-create-ws]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const docType = btn.dataset.attCreateWs;
+        const labels = { doc: 'Google Docs 文件', sheet: 'Google Sheets 試算表', slide: 'Google Slides 簡報' };
+        const title = prompt(`請輸入要新建的 ${labels[docType] || '檔案'} 名稱：`, `${labels[docType]} ${OGSM.store.todayStr()}`);
+        if (!title || !title.trim()) return;
+        let tab = null;
+        try { tab = window.open('about:blank', '_blank'); } catch (_) {}
+        try {
+          const proj = OGSM.store.currentProject() || OGSM.store.state.data.projects[0] || null;
+          const created = await OGSM.auth.createGoogleWorkspaceFile(docType, title.trim(), proj);
+          attachments.push({
+            id: OGSM.db.uid('att'),
+            kind: 'link',
+            workspaceFileId: created.driveFileId,
+            name: created.name,
+            url: created.url,
+            driveType: created.driveType,
+            createdAt: new Date().toISOString(),
+          });
+          renderAttachmentsList();
+          OGSM.store.toast(`已建立並掛載：${created.name}`);
+          if (tab && !tab.closed) tab.location.href = created.url;
+          else window.open(created.url, '_blank', 'noopener,noreferrer');
+        } catch (err) {
+          if (tab && !tab.closed) { try { tab.close(); } catch (_) {} }
+          alert(`建立 ${labels[docType]} 失敗：${err.message}`);
+        }
+      });
     });
 
     // 加入雲端／網址附檔

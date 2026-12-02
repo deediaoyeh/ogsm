@@ -1219,6 +1219,125 @@
     );
   }
 
+  function openCreateWorkspaceModal(docType) {
+    const store = OGSM.store;
+    const { esc } = store;
+    const typeMap = {
+      doc: { label: 'Google Docs 文件', placeholder: '例如：研究計畫草稿、面試準備筆記' },
+      sheet: { label: 'Google Sheets 試算表', placeholder: '例如：書審資料清單、進度追蹤表' },
+      slide: { label: 'Google Slides 簡報', placeholder: '例如：口試自我介紹簡報' },
+    };
+    const info = typeMap[docType] || typeMap.doc;
+    const allMode = store.isAllMode();
+    const projects = store.state.data.projects;
+    const measures = store.projectMeasures();
+    const defaultProjId = store.defaultWriteProjectId();
+
+    openModal(
+      `建立 ${info.label}`,
+      `
+        <form class="form-stack" id="modalWorkspaceForm">
+          ${
+            allMode && projects.length
+              ? `<div class="form-field">
+                  <label>歸屬專案</label>
+                  <select class="select" name="projectId">
+                    ${projects
+                      .map((p) => `<option value="${esc(p.id)}" ${p.id === defaultProjId ? 'selected' : ''}>${esc(p.name)}</option>`)
+                      .join('')}
+                  </select>
+                </div>`
+              : ''
+          }
+          <div class="form-field">
+            <label>檔案名稱</label>
+            <input type="text" class="input" name="name" placeholder="${esc(info.placeholder)}" required autofocus />
+          </div>
+          <div class="form-field">
+            <label>關聯至行動項目 M（選填）</label>
+            <select class="select" name="measureId">
+              <option value="">專案共用檔案</option>
+              ${measures
+                .map(
+                  (m) =>
+                    `<option value="${esc(m.id)}">${allMode ? `【${esc(store.projectNameById(m.projectId))}】` : ''}M · ${esc(m.title)}</option>`
+                )
+                .join('')}
+            </select>
+          </div>
+          <div class="muted-text" style="font-size:12px;line-height:1.6;">
+            建立後將自動存放在您 Google Drive 的 <strong>OGSM Flow / 專案資料夾</strong> 中，立即開啟新分頁供您編輯，並自動收錄進本專案檔案庫。
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn" data-close-modal>取消</button>
+            <button type="submit" class="btn btn-primary" id="btnSubmitWsCreate">建立並開啟編輯 ↗</button>
+          </div>
+        </form>
+      `,
+      (body) => {
+        body.querySelector('[data-close-modal]').addEventListener('click', closeModal);
+        body.querySelector('#modalWorkspaceForm').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const submitBtn = body.querySelector('#btnSubmitWsCreate');
+          const fd = new FormData(e.target);
+          const name = String(fd.get('name') || '').trim();
+          const mId = fd.get('measureId') || null;
+          const matchedM = mId ? measures.find((item) => item.id === mId) : null;
+          const ownerProjId = matchedM
+            ? matchedM.projectId
+            : fd.get('projectId') || defaultProjId;
+          const ownerProj = store.state.data.projects.find((p) => p.id === ownerProjId) || null;
+
+          // 先同步開啟分頁，避免 Safari / 手機瀏覽器在 async fetch 後封鎖彈出視窗
+          let editorTab = null;
+          try {
+            editorTab = window.open('about:blank', '_blank');
+            if (editorTab && editorTab.document) {
+              editorTab.document.title = `正在建立 ${info.label}...`;
+              editorTab.document.body.innerHTML =
+                '<div style="font-family:sans-serif;padding:40px;color:#4d6b7a;background:#f6f4ef;min-height:100vh;">正在您的 Google Drive 建立「' +
+                esc(name || info.label) +
+                '」，完成後將自動跳轉至編輯畫面…</div>';
+            }
+          } catch (_) {}
+
+          submitBtn.disabled = true;
+          submitBtn.textContent = '建立中...';
+
+          try {
+            const created = await OGSM.auth.createGoogleWorkspaceFile(docType, name, ownerProj);
+            await store.saveRecord('files', {
+              id: OGSM.db.uid('file'),
+              projectId: ownerProjId,
+              measureId: mId,
+              kind: 'link',
+              workspaceFileId: created.driveFileId,
+              name: created.name,
+              url: created.url,
+              driveType: created.driveType,
+              note: `由 OGSM Flow 建立（${info.label}）`,
+              createdAt: new Date().toISOString(),
+            });
+            closeModal();
+            store.toast(`已建立「${created.name}」並加入檔案庫`);
+            if (editorTab && !editorTab.closed) {
+              editorTab.location.href = created.url;
+            } else {
+              window.open(created.url, '_blank', 'noopener,noreferrer');
+            }
+          } catch (err) {
+            if (editorTab && !editorTab.closed) {
+              try { editorTab.close(); } catch (_) {}
+            }
+            submitBtn.disabled = false;
+            submitBtn.textContent = '建立並開啟編輯 ↗';
+            alert(`建立 ${info.label} 失敗：${err.message}`);
+          }
+        });
+      }
+    );
+  }
+
   OGSM.drawer = { open: openDrawer, close: closeDrawer, render: renderDrawer };
   OGSM.modals = {
     openModal,
@@ -1229,6 +1348,7 @@
     openStrategyModal,
     openMeasureCreateModal,
     openFileModal,
+    openCreateWorkspaceModal,
     openReviewModal,
     openEventModal,
   };

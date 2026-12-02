@@ -200,6 +200,12 @@ button {
   font-size: 11px;
 }
 
+.auth-actions-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .auth-btn {
   width: 100%;
   padding: 11px 16px;
@@ -208,6 +214,15 @@ button {
 .auth-btn:disabled {
   opacity: 0.6;
   cursor: wait;
+}
+
+.auth-btn-secondary {
+  background: var(--bg-app);
+  border: 1px solid var(--border-strong);
+  color: var(--text-primary);
+}
+.auth-btn-secondary:hover {
+  background: var(--bg-hover);
 }
 
 .auth-message {
@@ -274,6 +289,11 @@ button {
   color: var(--accent);
   background: var(--accent-soft);
   border-color: rgba(77, 107, 122, 0.25);
+}
+.sync-pill.amber {
+  color: var(--amber);
+  background: var(--amber-soft);
+  border-color: rgba(179, 131, 62, 0.28);
 }
 .sync-pill.red {
   color: var(--red);
@@ -2429,6 +2449,58 @@ button {
 }
 
 /* 本機拖曳上傳區與即時上傳進度條（日系淡雅風） */
+.workspace-create-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-app);
+  border: 1px solid var(--border);
+}
+.ws-bar-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+.ws-btn-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+.ws-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 11px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--border);
+  background: var(--bg-surface);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: border-color var(--transition), background var(--transition), transform var(--transition);
+}
+.ws-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  transform: translateY(-1px);
+}
+.ws-btn.subtle {
+  margin-left: auto;
+  background: transparent;
+  color: var(--text-secondary);
+}
+.ws-btn.compact {
+  padding: 4px 9px;
+  font-size: 11.5px;
+}
+
 .dropzone-box {
   display: flex;
   flex-direction: column;
@@ -3170,6 +3242,19 @@ button {
   #hubSourceFilter {
     width: 100% !important;
     min-width: 0 !important;
+  }
+  .workspace-create-bar {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 10px 12px;
+  }
+  .ws-btn {
+    flex: 1 1 calc(50% - 4px);
+    justify-content: center;
+  }
+  .ws-btn.subtle {
+    margin-left: 0;
+    flex-basis: 100%;
   }
   .file-table thead {
     display: none;
