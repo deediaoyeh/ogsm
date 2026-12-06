@@ -320,6 +320,9 @@ button {
   position: sticky;
   top: 0;
   height: 100vh;
+  height: 100dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
   z-index: 20;
 }
 
@@ -2882,9 +2885,28 @@ button {
 }
 
 /* ============================================================
-   響應式微調（平板與手機觸控最佳化）
+   響應式微調（桌機 / 平板 / 手機直式全方位 RWD 最佳化）
    ============================================================ */
-@media (max-width: 1080px) {
+@media (max-width: 1120px) {
+  :root {
+    --sidebar-width: 220px;
+  }
+  .topbar {
+    padding: 0 20px;
+    gap: 12px;
+  }
+  .view-container {
+    padding: 22px 20px 48px;
+  }
+  .search-box input {
+    width: 175px;
+  }
+  .search-box input:focus {
+    width: 210px;
+  }
+  .gantt-left {
+    width: 250px;
+  }
   .quick-add-bar {
     grid-template-columns: 1fr 1fr;
   }
@@ -2902,28 +2924,36 @@ button {
   }
   .log-list,
   .timeline-track {
-    max-height: 280px;
+    max-height: 300px;
   }
   .measure-row {
-    grid-template-columns: 1fr 112px 92px;
+    grid-template-columns: minmax(0, 1fr) 112px 92px;
   }
   .measure-files-inline, .measure-check-count {
     display: none;
   }
+  .gantt-left {
+    width: 210px;
+  }
 }
 
-@media (max-width: 760px) {
+/* 平板直式（含 iPad 768px–900px）：側邊欄改為收合抽屜，釋放主內容全寬 */
+@media (max-width: 900px) {
   html, body, .app-shell, .main-area {
     max-width: 100vw;
     overflow-x: clip;
   }
 
-  .mobile-only { display: inline-grid; }
+  .mobile-only {
+    display: inline-grid;
+  }
 
   .sidebar {
     position: fixed;
     left: 0;
     top: 0;
+    width: 256px;
+    max-width: 84vw;
     height: 100vh;
     height: 100dvh;
     z-index: 35;
@@ -2934,6 +2964,19 @@ button {
   }
   .sidebar.open {
     transform: translateX(0);
+  }
+  .topbar {
+    padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+  }
+  .view-container {
+    padding: 18px 16px 48px;
+  }
+}
+
+@media (max-width: 760px) {
+  .auth-card {
+    padding: 24px 18px;
+    gap: 16px;
   }
 
   /* 手機直式固定底部單手導覽列（和紙柔霧感） */
@@ -3404,6 +3447,42 @@ button {
   }
   .file-table td:last-child {
     margin-top: 6px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .portfolio-grid,
+  .memo-grid {
+    grid-template-columns: 1fr;
+    gap: 11px;
+  }
+  .memo-card {
+    padding: 13px 14px;
+  }
+  .memo-card-body {
+    max-height: 180px;
+  }
+
+  .measure-name-text {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .todo-item {
+    align-items: flex-start;
+    padding: 11px 12px;
+  }
+  .todo-title {
+    word-break: break-word;
+  }
+  .dropzone-box {
+    padding: 14px 12px;
+  }
+  .db-stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .checklist-add-inline .input {
@@ -3415,5 +3494,29 @@ button {
     bottom: calc(74px + env(safe-area-inset-bottom));
     right: 12px;
     left: 12px;
+  }
+}
+
+@media (max-width: 420px) {
+  .page-title {
+    font-size: 14.5px;
+  }
+  .topbar-actions .btn-primary {
+    padding: 6px 9px;
+    font-size: 11.5px;
+  }
+  .review-snapshots {
+    grid-template-columns: 1fr;
+  }
+  .gantt-left {
+    width: 138px;
+    padding: 6px 8px;
+  }
+  .objective-stats {
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .ws-btn {
+    flex: 1 1 100%;
   }
 }
